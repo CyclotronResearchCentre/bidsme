@@ -17,4 +17,4 @@ except ModuleNotFoundError as e:
 
 __all__ = ["DICOM", "ECAT", "bidsmeNIFTI", "jsonNIFTI", "NIFTI"]
 
-__formats = [DICOM, ECAT, bidsmeNIFTI, NIFTI]
+__formats = [DICOM, ECAT, bidsmeNIFTI, jsonNIFTI, NIFTI]
