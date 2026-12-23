@@ -1,6 +1,4 @@
 
-from .hmriNIFTI import hmriNIFTI
-from .bidsmeNIFTI import bidsmeNIFTI
 from .jsonNIFTI import jsonNIFTI
 from .NIFTI import NIFTI
 
@@ -10,6 +8,6 @@ except ModuleNotFoundError as e:
     from .._formats.dummy import dummy as DICOM
     DICOM.classes["DICOM"] = e.name
 
-__all__ = ["DICOM", "hmriNIFTI", "bidsmeNIFTI", "jsonNIFTI", "NIFTI"]
+__all__ = ["DICOM", "bidsmeNIFTI", "jsonNIFTI", "NIFTI"]
 
-__formats = [bidsmeNIFTI, hmriNIFTI, jsonNIFTI, NIFTI, DICOM]
+__formats = [jsonNIFTI, NIFTI, DICOM]
