@@ -5,9 +5,11 @@
 # offsets TSV (see CEST.py).
 ###############################################################################
 
+
 import os
 import logging
 import json
+from datetime import datetime
 from copy import copy
 
 from bidsme.tools import tools
@@ -81,11 +83,32 @@ class jsonNIFTI(CEST):
                                             for key in self._HEADER_CACHE})
             self.setupMetaFields(meta)
 
+    def dump(self):
+        if self._HEADER_CACHE is None:
+            self.loadFile(0)
+        return self._HEADER_CACHE
+
+    def _getAcqTime(self) -> datetime:
+        return self.getField("AcquisitionTime")
+
     def _getField(self, field: list):
         res = None
         try:
+            # 1) top-level fields
             res = retrieveFormDict(field, self._HEADER_CACHE,
                                    fail_on_last_not_found=False)
+            # 2) fallback: fields nested in the acqpar entries
+            if res is None:
+                acqpar = self._HEADER_CACHE.get("acqpar")
+                if isinstance(acqpar, list):
+                    for entry in acqpar:
+                        if not isinstance(entry, dict):
+                            continue
+                        res = retrieveFormDict(field, entry,
+                                               fail_on_last_not_found=False)
+                        if res is not None:
+                            break
+            # 3) CEST fields from the offsets table
             if res is None and field[0] in TSV_FIELDS:
                 res = self._adaptMetaField(field[0])
         except Exception:
@@ -107,6 +130,15 @@ class jsonNIFTI(CEST):
     def isCompleteRecording(self):
         return True
 
+    def _getSubId(self) -> str:
+        return self.getField("PatientID", "")
+
+    def _getSesId(self) -> str:
+        return ""
+
+    ########################
+    # Additional fonctions #
+    ########################
     def clearCache(self) -> None:
         self._HEADER_CACHE = None
         self._FILE_CACHE = ""

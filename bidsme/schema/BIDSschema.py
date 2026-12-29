@@ -50,6 +50,7 @@ req_values = ["<<placeholder>>", "", None, None]
 # List of datatypes (coinciding with schema file names) for
 # given modality, task and photo will be added automatically
 modalities = {"mri": ["anat", "dwi", "fmap", "func", "perf", "asl"],
+              "cest": ["cest"],
               "pet": ["pet"], "beh": ["beh"],
               "eeg": ["eeg", "channels"],
               "ieeg": ["ieeg", "channels"],
@@ -670,6 +671,11 @@ class BIDSschema(object):
             Path to shchema folder, if None (default),
             schema from bidsschematools is imported
         """
+        if path is None:
+            path = os.environ.get("BIDSME_SCHEMA", None)
+        if path is None:
+            path = os.path.join(os.path.dirname(__file__),
+                                "schema_cest_bidsschematools.json")
         cls._schema = bst.load_schema(path)
         logger.info("Loaded BIDS version {}"
                     .format(cls._schema["bids_version"]))

@@ -2,8 +2,10 @@
 # CEST.py provides the base class for Chemical Exchange Saturation Transfer
 # recordings. All CEST classes should inherit from this class.
 # Saturation offsets are read from a TSV table (one row per offset) and
-# mapped to files by their position (NIFTI) or DICOM tags.
+# mapped to files by their position in the recording (offset-major:
+# offset1-echo1, offset1-echo2, offset2-echo1, ...).
 ###############################################################################
+
 
 import os
 import csv
@@ -20,8 +22,8 @@ TSV_FIELDS = {"OffsetFrequency", "OffsetFrequencyUnits", "EchoNumber"}
 
 class CEST(baseModule):
     _module = "CEST"
-    # CEST is not (yet) a BIDS schema datatype: schema_mod points to mri
-    _schema_mod = "mri"
+    # WARNING CEST is not (yet) a BIDS schema datatype: schema_mod points to mri
+    _schema_mod = "cest"
     _schema_data_types = ["cest"]
 
     OFFSET_TSV_NAMES = ("offsets.tsv", "cest_offsets.tsv")
@@ -41,8 +43,8 @@ class CEST(baseModule):
     def _findOffsetTable(self):
         env = os.environ.get("BIDSME_CEST_OFFSETS")
         if env and os.path.isfile(env):
-            return env
-        folder = os.path.abspath(self.recPath())
+            return os.path.abspath(env)
+        folder = os.path.abspath(self._recPath)
         for _ in range(self.OFFSET_TSV_DEPTH + 1):
             for name in self.OFFSET_TSV_NAMES:
                 cand = os.path.join(folder, name)
@@ -58,16 +60,17 @@ class CEST(baseModule):
         path = self._findOffsetTable()
         if self._offsets_cache is not None and path == self._offsets_tsv:
             return self._offsets_cache
+
         self._offsets_tsv = path
         rows = []
         if path:
-            with open(path, newline="") as f:
+            with open(path, newline="", encoding="utf-8") as f:
                 data = [r for r in csv.reader(f, delimiter="\t") if r]
             if data:
                 col, ucol = 0, None
                 try:
                     float(data[0][0])             # no header line
-                except ValueError:
+                except (ValueError, IndexError):
                     header = [h.strip().lower() for h in data[0]]
                     data = data[1:]
                     for key in ("offsetfrequency", "offset"):
@@ -79,9 +82,17 @@ class CEST(baseModule):
                             ucol = header.index(key)
                             break
                 for r in data:
+                    if len(r) <= col:
+                        continue
+                    try:
+                        value = float(r[col])
+                    except ValueError:
+                        logger.warning("{}: cannot parse offset value '{}'"
+                                       .format(path, r[col]))
+                        continue
                     unit = (r[ucol].strip()
                             if ucol is not None and len(r) > ucol else "")
-                    rows.append((float(r[col]), unit or self.DEFAULT_UNITS))
+                    rows.append((value, unit or self.DEFAULT_UNITS))
         else:
             logger.warning("{}: no offsets TSV found"
                            .format(self.recIdentity()))
@@ -93,20 +104,23 @@ class CEST(baseModule):
     ########################################
     def _volumeIndex(self):
         """0-based rank of the current volume in the recording
-        (offset-major: offset 1 echo 1, offset 1 echo 2, offset 2 ...).
-        Default: position of the file in the file list."""
+        (offset-major: offset 1 echo 1, offset 1 echo 2, offset 2 ...)."""
         try:
-            return self.files.index(self.currentFile(False))
+            return self.index
         except Exception:
             return None
 
     def _offsetIndex(self):
         vol = self._volumeIndex()
-        return None if vol is None else vol // self.N_ECHOES
+        if vol is None:
+            return None
+        return vol // self.N_ECHOES
 
     def _echoNumber(self):
         vol = self._volumeIndex()
-        return None if vol is None else vol % self.N_ECHOES + 1
+        if vol is None:
+            return None
+        return vol % self.N_ECHOES + 1
 
     def _adaptMetaField(self, name):
         if name == "EchoNumber":
@@ -126,7 +140,9 @@ class CEST(baseModule):
     ########################################
     # Optional copy of the table           #
     ########################################
-    def _post_copy_bidsified(self, directory, bidsname, ext):
+    def _copy_bidsified(self, directory: str, bidsname: str,
+                        ext: str) -> None:
+        super()._copy_bidsified(directory, bidsname, ext)
         if self.COPY_TSV and self._offsets_tsv:
             shutil.copyfile(self._offsets_tsv,
                             os.path.join(directory, bidsname + ".tsv"))
