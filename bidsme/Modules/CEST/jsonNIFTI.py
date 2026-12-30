@@ -59,6 +59,14 @@ class jsonNIFTI(CEST):
             header = tools.change_ext(file, "json")
             if os.path.isfile(header):
                 return True
+            try:
+                with open(header, "r") as f:
+                    d = json.load(f)
+            except Exception:
+                    return False
+            name = str(d.get("ProtocolName", "")) + \
+                    str(d.get("SeriesDescription", ""))
+            return "cest" in name.lower()
         return False
 
     def _loadFile(self, path: str) -> None:

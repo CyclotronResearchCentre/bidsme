@@ -136,6 +136,14 @@ class CEST(baseModule):
             return None
         value, unit = rows[i]
         return value if name == "OffsetFrequency" else unit
+    
+    def getCharecteristic(self, field):
+        if field == "custom:echo":
+            return str(self._echoNumber() or "")
+        if field == "custom:offset":
+            oi = self._offsetIndex()
+            return "{:02d}".format(oi + 1) if oi is not None else ""
+        return super().getCharecteristic(field)
 
     ########################################
     # Optional copy of the table           #

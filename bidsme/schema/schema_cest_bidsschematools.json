@@ -20759,7 +20759,8 @@
                     "fields": {
                         "CESTSaturationFrequencyOffset": "required",
                         "CESTSaturationB1RMS": "required",
-                        "CESTSaturationDuration": "required"
+                        "CESTSaturationDuration": "required",
+			"EchoTime": "optional"
                     }
                 }
             }
